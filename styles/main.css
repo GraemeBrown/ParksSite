@@ -61,6 +61,10 @@ body {
   border-radius: 16px;
 }
 
+#map .leaflet-tile-pane {
+  filter: grayscale(100%);
+}
+
 .details-panel {
   padding: 1rem;
 }

@@ -51,7 +51,7 @@ Expected properties per feature:
 
 If no source ID exists, the app generates a deterministic fallback from name and index.
 
-**Geometry requirement:** each feature must be a `Point`, `Polygon`, or `MultiPolygon`. Point features render as markers. Each polygon piece renders as a marker until its on-screen bounding box is at least 5 mm (approximately 19 CSS pixels) wide or tall; then it renders as a filled area. Pieces of the same park share tracker details. Physical size varies by screen and browser settings. A dataset can mix these geometry types.
+**Geometry requirement:** each feature must be a `Point`, `Polygon`, or `MultiPolygon`. Point features render as markers. Each polygon piece renders as a marker until its on-screen bounding box is at least 5 mm (approximately 19 CSS pixels) wide or tall; then it renders as a filled area. Favourite parks show one heart on their largest polygon piece. Pieces of the same park share tracker details. Physical size varies by screen and browser settings. A dataset can mix these geometry types.
 
 ## Deploy
 
@@ -65,6 +65,6 @@ Basemap tiles are still requested from CARTO/OpenStreetMap endpoints.
 
 ## Notes
 
-- Basemap uses CARTO Positron tiles (OpenStreetMap data).
+- Basemap uses grayscale CARTO Positron tiles (OpenStreetMap data).
 - Keep GeoJSON size small for better mobile performance.
 - localStorage data is per browser/device and does not sync automatically.
