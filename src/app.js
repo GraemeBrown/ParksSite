@@ -19,21 +19,49 @@ const ui = createDetailsUI({
   onNoteChange: handleNoteChange,
 });
 
-const mapView = createMapView({
-  containerId: "map",
-  center: VANCOUVER_CENTER,
-  zoom: 12,
-  getParkState: (parkId) => storage.getParkState(parkId),
-  onParkSelect: handleParkSelect,
-  onParkDeselect: handleParkDeselect,
-});
-
+let mapView;
 const clearStorageButton = document.getElementById("clear-storage-btn");
-clearStorageButton?.addEventListener("click", handleClearStorage);
-
 let selectedPark = null;
 
-void loadParks();
+void initialize();
+
+async function initialize() {
+  try {
+    const config = await loadLocalConfig();
+    mapView = createMapView({
+      containerId: "map",
+      center: VANCOUVER_CENTER,
+      zoom: 12,
+      cartoApiKey: config.cartoApiKey,
+      getParkState: (parkId) => storage.getParkState(parkId),
+      onParkSelect: handleParkSelect,
+      onParkDeselect: handleParkDeselect,
+    });
+
+    clearStorageButton?.addEventListener("click", handleClearStorage);
+    await loadParks();
+  } catch (error) {
+    ui.setMessage("Unable to load local configuration. Check config.local.json.");
+    console.error(error);
+  }
+}
+
+async function loadLocalConfig() {
+  const response = await fetch("./config.local.json");
+  if (response.status === 404) {
+    return { cartoApiKey: "" };
+  }
+  if (!response.ok) {
+    throw new Error(`Failed to load local configuration: ${response.status}`);
+  }
+
+  const config = await response.json();
+  if (!config || typeof config.cartoApiKey !== "string") {
+    throw new Error("config.local.json must contain a string cartoApiKey.");
+  }
+
+  return { cartoApiKey: config.cartoApiKey.trim() };
+}
 
 async function loadParks() {
   try {

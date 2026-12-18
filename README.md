@@ -17,6 +17,10 @@ python -m http.server 8080
 
 Then open `http://localhost:8080`.
 
+## Local CARTO API key
+
+For local map tiles, copy `config.local.example.json` to `config.local.json` and set `cartoApiKey` to your key restricted to `localhost`. The local config file is gitignored. The key is sent to the browser, so do not use an unrestricted key here.
+
 ## VS Code workspace setup
 
 This workspace includes VS Code task and launch configuration files in `.vscode/`.

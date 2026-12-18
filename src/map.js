@@ -2,6 +2,7 @@ export function createMapView({
   containerId,
   center,
   zoom,
+  cartoApiKey,
   getParkState,
   onParkSelect,
   onParkDeselect,
@@ -16,7 +17,11 @@ export function createMapView({
     zoomDelta: 0.5,
   });
 
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+  const tileUrl =
+    "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" +
+    (cartoApiKey ? `?key=${encodeURIComponent(cartoApiKey)}` : "");
+
+  L.tileLayer(tileUrl, {
     subdomains: "abcd",
     maxZoom: 20,
     attribution:
