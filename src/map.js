@@ -1,3 +1,5 @@
+const MIN_POLYGON_SIZE = (5 * 96) / 25.4;
+
 export function createMapView({
   containerId,
   center,
@@ -30,6 +32,7 @@ export function createMapView({
 
   let selectedParkId = null;
   let geoLayer = null;
+  let parkPieces = [];
 
   map.on("click", () => {
     if (selectedParkId === null) {
@@ -41,28 +44,90 @@ export function createMapView({
     refreshStyles();
   });
 
+  map.on("zoomend resize", updateRepresentations);
+
   function setParks(features) {
     if (geoLayer) {
       geoLayer.remove();
     }
 
-    geoLayer = L.geoJSON(features, {
-      pointToLayer: (feature, latlng) =>
-        L.marker(latlng, { icon: iconFor(feature.id) }),
-      style: (feature) => polygonStyleFor(feature.id),
-      onEachFeature: (feature, layer) => {
-        layer.on("click", (event) => {
-          L.DomEvent.stopPropagation(event);
-          selectedParkId = feature.id;
-          onParkSelect(toPark(feature));
-          refreshStyles();
-        });
-      },
-    }).addTo(map);
+    geoLayer = L.featureGroup().addTo(map);
+    parkPieces = [];
 
-    if (geoLayer.getLayers().length > 0) {
-      map.fitBounds(geoLayer.getBounds(), { padding: [20, 20] });
+    for (const feature of features) {
+      if (feature.geometry.type === "Point") {
+        const marker = L.marker(L.GeoJSON.coordsToLatLng(feature.geometry.coordinates));
+        addPiece(feature, marker);
+        continue;
+      }
+
+      const polygons = feature.geometry.type === "MultiPolygon"
+        ? feature.geometry.coordinates
+        : [feature.geometry.coordinates];
+
+      for (const coordinates of polygons) {
+        const polygon = L.geoJSON({
+          type: "Feature",
+          geometry: { type: "Polygon", coordinates },
+          properties: feature.properties,
+        }).getLayers()[0];
+        const marker = L.marker(polygon.getBounds().getCenter());
+        addPiece(feature, marker, polygon);
+      }
     }
+
+    if (parkPieces.length > 0) {
+      const bounds = L.latLngBounds([]);
+      for (const piece of parkPieces) {
+        bounds.extend(piece.polygon ? piece.polygon.getBounds() : piece.marker.getLatLng());
+      }
+      map.fitBounds(bounds, { padding: [20, 20] });
+    }
+
+    updateRepresentations();
+  }
+
+  function addPiece(feature, marker, polygon = null) {
+    const piece = { feature, marker, polygon, layer: null };
+    parkPieces.push(piece);
+    for (const layer of polygon ? [marker, polygon] : [marker]) {
+      layer.on("click", (event) => {
+        L.DomEvent.stopPropagation(event);
+        selectedParkId = feature.id;
+        onParkSelect(toPark(feature));
+        refreshStyles();
+      });
+    }
+  }
+
+  function updateRepresentations() {
+    if (!geoLayer) {
+      return;
+    }
+
+    for (const piece of parkPieces) {
+      let nextLayer = piece.marker;
+      if (piece.polygon) {
+        const bounds = piece.polygon.getBounds();
+        const northWest = map.project(bounds.getNorthWest());
+        const southEast = map.project(bounds.getSouthEast());
+        if (
+          Math.abs(southEast.x - northWest.x) >= MIN_POLYGON_SIZE ||
+          Math.abs(southEast.y - northWest.y) >= MIN_POLYGON_SIZE
+        ) {
+          nextLayer = piece.polygon;
+        }
+      }
+
+      if (piece.layer !== nextLayer) {
+        if (piece.layer) {
+          geoLayer.removeLayer(piece.layer);
+        }
+        piece.layer = nextLayer;
+        geoLayer.addLayer(nextLayer);
+      }
+    }
+    refreshStyles();
   }
 
   function refreshStyles() {
@@ -70,18 +135,17 @@ export function createMapView({
       return;
     }
 
-    geoLayer.eachLayer((layer) => {
-      const feature = layer.feature;
-      if (feature.geometry.type === "Point") {
-        layer.setIcon(iconFor(feature.id));
-        layer.setZIndexOffset(feature.id === selectedParkId ? 1000 : 0);
+    for (const { feature, marker, layer } of parkPieces) {
+      if (layer === marker) {
+        marker.setIcon(iconFor(feature.id));
+        marker.setZIndexOffset(feature.id === selectedParkId ? 1000 : 0);
       } else {
         layer.setStyle(polygonStyleFor(feature.id));
         if (feature.id === selectedParkId) {
           layer.bringToFront();
         }
       }
-    });
+    }
   }
 
   function polygonStyleFor(parkId) {
