@@ -1,5 +1,63 @@
 const MIN_POLYGON_SIZE = (5 * 96) / 25.4;
 
+function polygonArea(coordinates) {
+  // Approximate local ground area, subtracting holes from the outer ring.
+  return coordinates.reduce((area, ring, index) => {
+    const [originX, originY] = ring[0];
+    let twiceArea = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      twiceArea += (ring[j][0] - originX) * (ring[i][1] - originY) -
+        (ring[i][0] - originX) * (ring[j][1] - originY);
+    }
+    const ringArea = Math.abs(twiceArea) * Math.cos(originY * Math.PI / 180);
+    return index === 0 ? ringArea : area - ringArea;
+  }, 0);
+}
+
+function polygonInteriorPoint(coordinates) {
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  for (const ring of coordinates) {
+    for (const [, lat] of ring) {
+      minLat = Math.min(minLat, lat);
+      maxLat = Math.max(maxLat, lat);
+    }
+  }
+  const center = (minLat + maxLat) / 2;
+  let lower = minLat;
+  let upper = maxLat;
+  for (const ring of coordinates) {
+    for (const [, lat] of ring) {
+      if (lat <= center) lower = Math.max(lower, lat);
+      else upper = Math.min(upper, lat);
+    }
+  }
+  // A scanline between vertex latitudes avoids intersecting polygon vertices.
+  const lat = (lower + upper) / 2;
+  const intersections = [];
+
+  for (const ring of coordinates) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [x1, y1] = ring[j];
+      const [x2, y2] = ring[i];
+      if ((y1 > lat) !== (y2 > lat)) {
+        intersections.push(x1 + ((lat - y1) * (x2 - x1)) / (y2 - y1));
+      }
+    }
+  }
+
+  intersections.sort((a, b) => a - b);
+  let west = intersections[0];
+  let east = intersections[1];
+  for (let i = 2; i < intersections.length; i += 2) {
+    if (intersections[i + 1] - intersections[i] > east - west) {
+      west = intersections[i];
+      east = intersections[i + 1];
+    }
+  }
+  return L.GeoJSON.coordsToLatLng([(west + east) / 2, lat]);
+}
+
 export function createMapView({
   containerId,
   center,
@@ -64,15 +122,27 @@ export function createMapView({
       const polygons = feature.geometry.type === "MultiPolygon"
         ? feature.geometry.coordinates
         : [feature.geometry.coordinates];
+      if (polygons.length === 0) {
+        continue;
+      }
+      let largestIndex = 0;
+      let largestArea = polygonArea(polygons[0]);
+      for (let i = 1; i < polygons.length; i++) {
+        const area = polygonArea(polygons[i]);
+        if (area > largestArea) {
+          largestArea = area;
+          largestIndex = i;
+        }
+      }
 
-      for (const coordinates of polygons) {
+      for (const [index, coordinates] of polygons.entries()) {
         const polygon = L.geoJSON({
           type: "Feature",
           geometry: { type: "Polygon", coordinates },
           properties: feature.properties,
         }).getLayers()[0];
-        const marker = L.marker(polygon.getBounds().getCenter());
-        addPiece(feature, marker, polygon);
+        const marker = L.marker(polygonInteriorPoint(coordinates));
+        addPiece(feature, marker, polygon, index === largestIndex);
       }
     }
 
@@ -87,8 +157,8 @@ export function createMapView({
     updateRepresentations();
   }
 
-  function addPiece(feature, marker, polygon = null) {
-    const piece = { feature, marker, polygon, layer: null };
+  function addPiece(feature, marker, polygon = null, heartEligible = true) {
+    const piece = { feature, marker, polygon, heartEligible, layer: null };
     parkPieces.push(piece);
     for (const layer of polygon ? [marker, polygon] : [marker]) {
       layer.on("click", (event) => {
@@ -135,15 +205,22 @@ export function createMapView({
       return;
     }
 
-    for (const { feature, marker, layer } of parkPieces) {
-      if (layer === marker) {
-        marker.setIcon(iconFor(feature.id));
-        marker.setZIndexOffset(feature.id === selectedParkId ? 1000 : 0);
-      } else {
+    for (const { feature, marker, layer, heartEligible } of parkPieces) {
+      const showMarker = layer === marker || (heartEligible && getParkState(feature.id).favorite);
+      if (layer !== marker) {
+        if (showMarker) {
+          geoLayer.addLayer(marker);
+        } else {
+          geoLayer.removeLayer(marker);
+        }
         layer.setStyle(polygonStyleFor(feature.id));
         if (feature.id === selectedParkId) {
           layer.bringToFront();
         }
+      }
+      if (showMarker) {
+        marker.setIcon(iconFor(feature.id, heartEligible));
+        marker.setZIndexOffset(feature.id === selectedParkId ? 1000 : 0);
       }
     }
   }
@@ -154,21 +231,21 @@ export function createMapView({
     const dimmed = selectedParkId !== null && !selected;
 
     return {
-      color: state.favorite ? "#e08a2d" : "#406140",
-      weight: selected ? 3 : state.favorite ? 2 : state.visited ? 0 :2,
+      color: "#406140",
+      weight: selected ? 3 : state.favorite ? 1.5 : state.visited ? 0 :2,
       opacity: dimmed ? 0.25 : 0.9,
       fillColor: "#70a870",
       fillOpacity: dimmed ? 0.08 : state.visited ? 0.25 : 0.60,
     };
   }
 
-  function iconFor(parkId) {
+  function iconFor(parkId, heartEligible) {
     const state = getParkState(parkId);
     const selected = parkId === selectedParkId;
     const dimmed = selectedParkId !== null && !selected;
     const opacity = dimmed ? 0.25 : 1;
 
-    if (state.favorite && state.visited) {
+    if (state.favorite && heartEligible) {
       const size = selected ? 28 : 22;
       return L.divIcon({
         className: "",
