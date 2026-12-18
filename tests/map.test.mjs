@@ -133,3 +133,37 @@ test("switches each polygon piece at the 5 mm CSS threshold and preserves shared
   assert.match([...layers].find((item) => item.kind === "marker" && item.location.lng < 100).icon.html, /<path/);
   delete globalThis.L;
 });
+
+test("visited non-favorite points are less opaque, including when dimmed", () => {
+  const { layers } = createLeafletStub();
+  const states = {
+    visited: { visited: true, favorite: false },
+    unvisited: { visited: false, favorite: false },
+    selected: { visited: false, favorite: false },
+    favorite: { visited: true, favorite: true },
+  };
+  const view = createMapView({
+    containerId: "map",
+    center: [0, 0],
+    zoom: 12,
+    cartoApiKey: "",
+    getParkState: (id) => states[id],
+    onParkSelect() {},
+    onParkDeselect() {},
+  });
+  view.setParks(Object.keys(states).map((id, index) => ({
+    id,
+    properties: { name: id },
+    geometry: { type: "Point", coordinates: [index, 0] },
+  })));
+
+  const markers = [...layers];
+  const fillOpacity = (marker) => Number(marker.icon.html.match(/fill-opacity="([^"]+)"/)[1]);
+  assert.ok(fillOpacity(markers[0]) < fillOpacity(markers[1]));
+  assert.match(markers[3].icon.html, /<path/);
+
+  markers[2].click({});
+  assert.ok(fillOpacity(markers[0]) < fillOpacity(markers[1]));
+  assert.match(markers[3].icon.html, /<path/);
+  delete globalThis.L;
+});

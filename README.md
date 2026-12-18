@@ -65,6 +65,6 @@ Basemap tiles are still requested from CARTO/OpenStreetMap endpoints.
 
 ## Notes
 
-- Basemap uses CARTO Positron tiles (OpenStreetMap data).
+- Basemap uses grayscale CARTO Positron tiles (OpenStreetMap data).
 - Keep GeoJSON size small for better mobile performance.
 - localStorage data is per browser/device and does not sync automatically.

@@ -155,10 +155,10 @@ export function createMapView({
 
     return {
       color: state.favorite ? "#e08a2d" : "#406140",
-      weight: selected ? 3 : state.favorite ? 2 : 1,
+      weight: selected ? 3 : state.favorite ? 2 : state.visited ? 0 :2,
       opacity: dimmed ? 0.25 : 0.9,
       fillColor: "#70a870",
-      fillOpacity: dimmed ? 0.08 : state.visited ? 0.45 : 0.18,
+      fillOpacity: dimmed ? 0.08 : state.visited ? 0.25 : 0.60,
     };
   }
 
@@ -184,7 +184,7 @@ export function createMapView({
       const size = r * 2 + pad * 2;
       return L.divIcon({
         className: "",
-        html: `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="none" fill="#70a870" fill-opacity="${dimmed ? 0.25 : 0.9}" opacity="${opacity}"/></svg>`,
+        html: `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="none" fill="#70a870" fill-opacity="${dimmed ? 0.2 : 0.45}" opacity="${opacity}"/></svg>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });
