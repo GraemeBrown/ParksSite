@@ -47,7 +47,7 @@ ogr2ogr -f GeoJSON data/parks.geojson /path/to/parks.shp -lco RFC7946=YES -lco C
 
 Expected properties per feature:
 - `parkId` (preferred stable ID), or one of `PARK_ID`, `OBJECTID`, `id`
-- `name` (preferred display name), or one of `PARK_NAME`, `park_name`
+- `name` (preferred display name), or one of `PARK_NAME`, `PARK`, `park_name`
 
 If no source ID exists, the app generates a deterministic fallback from name and index.
 

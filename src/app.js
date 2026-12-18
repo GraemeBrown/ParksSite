@@ -191,6 +191,7 @@ function normalizeFeature(feature, index) {
   const name =
     toNonEmptyString(props.name) ||
     toNonEmptyString(props.PARK_NAME) ||
+    toNonEmptyString(props.PARK) ||
     toNonEmptyString(props.park_name) ||
     `Park ${index + 1}`;
 
