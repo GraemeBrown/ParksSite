@@ -49,6 +49,7 @@ export function createMapView({
     geoLayer = L.geoJSON(features, {
       pointToLayer: (feature, latlng) =>
         L.marker(latlng, { icon: iconFor(feature.id) }),
+      style: (feature) => polygonStyleFor(feature.id),
       onEachFeature: (feature, layer) => {
         layer.on("click", (event) => {
           L.DomEvent.stopPropagation(event);
@@ -71,9 +72,30 @@ export function createMapView({
 
     geoLayer.eachLayer((layer) => {
       const feature = layer.feature;
-      layer.setIcon(iconFor(feature.id));
-      layer.setZIndexOffset(feature.id === selectedParkId ? 1000 : 0);
+      if (feature.geometry.type === "Point") {
+        layer.setIcon(iconFor(feature.id));
+        layer.setZIndexOffset(feature.id === selectedParkId ? 1000 : 0);
+      } else {
+        layer.setStyle(polygonStyleFor(feature.id));
+        if (feature.id === selectedParkId) {
+          layer.bringToFront();
+        }
+      }
     });
+  }
+
+  function polygonStyleFor(parkId) {
+    const state = getParkState(parkId);
+    const selected = parkId === selectedParkId;
+    const dimmed = selectedParkId !== null && !selected;
+
+    return {
+      color: state.favorite ? "#e08a2d" : "#406140",
+      weight: selected ? 3 : state.favorite ? 2 : 1,
+      opacity: dimmed ? 0.25 : 0.9,
+      fillColor: "#70a870",
+      fillOpacity: dimmed ? 0.08 : state.visited ? 0.45 : 0.18,
+    };
   }
 
   function iconFor(parkId) {

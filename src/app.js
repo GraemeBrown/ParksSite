@@ -10,6 +10,7 @@ if (window.self !== window.top) {
 
 const VANCOUVER_CENTER = [49.2827, -123.1207];
 const DATA_URL = "./data/parks.geojson";
+const SUPPORTED_GEOMETRIES = new Set(["Point", "Polygon", "MultiPolygon"]);
 
 const storage = createParkStorage();
 const ui = createDetailsUI({
@@ -73,14 +74,15 @@ async function loadParks() {
     const geojson = await response.json();
     const normalized = normalizeFeatureCollection(geojson);
 
-    const nonPoints = normalized.features.filter(
-      (f) => f.geometry?.type !== "Point",
+    const unsupportedGeometries = normalized.features.filter(
+      (feature) => !SUPPORTED_GEOMETRIES.has(feature.geometry.type),
     );
-    if (nonPoints.length > 0) {
-      const types = [...new Set(nonPoints.map((f) => f.geometry?.type ?? "unknown"))].join(", ");
+    if (unsupportedGeometries.length > 0) {
+      const types = [
+        ...new Set(unsupportedGeometries.map((feature) => feature.geometry.type)),
+      ].join(", ");
       throw new Error(
-        `All park features must be Point geometries, but found: ${types}. ` +
-          `Re-export your shapefile with point centroids (e.g. ogr2ogr with -nlt POINT).`,
+        `Park geometries must be Point, Polygon, or MultiPolygon, but found: ${types}.`,
       );
     }
 
